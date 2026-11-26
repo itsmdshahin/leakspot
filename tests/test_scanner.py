@@ -75,3 +75,16 @@ def test_unparseable_notebook_cell_is_skipped(tmp_path):
     p.write_text(json.dumps(nb))
     res = scan_file(p)
     assert res.findings == [] and "cell 1" in res.warnings[0]
+
+
+def test_notebook_messages_use_cell_references(tmp_path):
+    cells = ["from sklearn.preprocessing import MinMaxScaler\nX, y = load()",
+             "X = MinMaxScaler().fit_transform(X)",
+             "from sklearn.model_selection import train_test_split\n"
+             "X_train, X_test, y_train, y_test = train_test_split(X, y)"]
+    nb = {"cells": [{"cell_type": "code", "source": c, "metadata": {}, "outputs": []}
+                    for c in cells], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
+    p = tmp_path / "nb.ipynb"
+    p.write_text(json.dumps(nb))
+    (f,) = scan_file(p).findings
+    assert "split on cell 3, line 2" in f.message

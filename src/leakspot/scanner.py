@@ -567,6 +567,13 @@ def _suppressions(source: str) -> dict[int, set[str] | None]:
     return sup
 
 
+def _cell_ref(line_map: list[tuple[int | None, int]], line: int) -> str:
+    if 0 < line <= len(line_map) and line_map[line - 1][0] is not None:
+        c, ln = line_map[line - 1]
+        return f"cell {c + 1}, line {ln}"
+    return f"line {line}"
+
+
 def scan_source(source: str, path: str = "<string>",
                 line_map: list[tuple[int | None, int]] | None = None) -> ScanResult:
     """Scan Python source text and return findings."""
@@ -589,6 +596,9 @@ def scan_source(source: str, path: str = "<string>",
         r = RULES[rule_id]
         cell, local = (line_map[line - 1] if line_map and line - 1 < len(line_map)
                        else (None, line))
+        if cell is not None:  # notebook: refer to other lines as "cell X, line Y"
+            msg = re.sub(r"\bline (\d+)\b",
+                         lambda m: _cell_ref(line_map, int(m.group(1))), msg)
         res.findings.append(Finding(rule_id, r.name, sev, path, local, msg, r.fix,
                                     r.taxonomy, cell))
     res.findings.sort(key=lambda f: ((f.cell or 0), f.line, f.rule))
